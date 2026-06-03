@@ -1,0 +1,1188 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Tredence — US Payments Coverage Dashboard</title>
+  <!--
+    Single-file dashboard. Chart.js is loaded from a CDN; if you need
+    fully air-gapped use, drop the chart.umd.min.js file alongside this
+    HTML and change the script src to "./chart.umd.min.js".
+  -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.6/dist/chart.umd.min.js"></script>
+  <style>
+    :root {
+      --navy:     #0E2A4E;
+      --navy-dk:  #081A3B;
+      --navy-lt:  #1B4F8C;
+      --gold:     #B8893A;
+      --gold-lt:  #F2E2C0;
+      --ice:      #CADCFC;
+      --ice-lt:   #E8EFFC;
+      --green:    #10B981;
+      --amber:    #F59E0B;
+      --red:      #DC2626;
+      --ink:      #1F2937;
+      --grey:     #475569;
+      --grey-lt:  #94A3B8;
+      --bg:       #F7F8FB;
+      --white:    #FFFFFF;
+      --divider:  #C8CFE0;
+
+      /* ============== BRAND PALETTES ============== */
+      /* Visa — official brand: navy + gold */
+      --visa-navy:        #1A1F71;
+      --visa-navy-dk:     #131654;
+      --visa-gold:        #F7B600;
+      --visa-gold-lt:     #FFF4D0;
+      --visa-bg-tint:     #F0F2FA;
+
+      /* Mastercard — official brand: red, orange, yellow */
+      --mc-red:           #EB001B;
+      --mc-orange:        #FF5F00;
+      --mc-yellow:        #F79E1B;
+      --mc-red-dk:        #B8001B;
+      --mc-bg-tint:       #FFF5F0;
+
+      /* Fiserv — official brand: orange + dark blue */
+      --fiserv-orange:    #FF6900;
+      --fiserv-orange-dk: #D55700;
+      --fiserv-navy:      #002B5C;
+      --fiserv-orange-lt: #FFE5D2;
+      --fiserv-bg-tint:   #FFF6EF;
+    }
+
+    /* ============== BRAND-THEMED SECTIONS ============== */
+    section#visa { --brand-primary: var(--visa-navy); --brand-accent: var(--visa-gold); --brand-tint: var(--visa-bg-tint); }
+    section#mastercard { --brand-primary: var(--mc-red); --brand-accent: var(--mc-orange); --brand-tint: var(--mc-bg-tint); }
+    section#fiserv { --brand-primary: var(--fiserv-orange); --brand-accent: var(--fiserv-navy); --brand-tint: var(--fiserv-bg-tint); }
+
+    /* Apply brand colors to themed elements */
+    section#visa .company-header h2,
+    section#mastercard .company-header h2,
+    section#fiserv .company-header h2 {
+      color: var(--brand-primary);
+    }
+    section#visa .stat-card,
+    section#mastercard .stat-card,
+    section#fiserv .stat-card {
+      border-left: 4px solid var(--brand-primary);
+    }
+    section#visa .stat-card .value,
+    section#mastercard .stat-card .value,
+    section#fiserv .stat-card .value {
+      color: var(--brand-primary);
+    }
+    section#visa .panel-header,
+    section#mastercard .panel-header,
+    section#fiserv .panel-header {
+      border-bottom-color: var(--brand-accent);
+    }
+    section#visa table thead,
+    section#mastercard table thead,
+    section#fiserv table thead {
+      background: var(--brand-primary);
+    }
+    section#visa .timeline-dot,
+    section#mastercard .timeline-dot,
+    section#fiserv .timeline-dot {
+      background: var(--brand-accent);
+      border: 2px solid var(--brand-primary);
+    }
+    section#visa .brand-banner,
+    section#mastercard .brand-banner,
+    section#fiserv .brand-banner {
+      background: var(--brand-tint);
+      border-left: 4px solid var(--brand-primary);
+    }
+
+    * { box-sizing: border-box; }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      background: var(--bg);
+      color: var(--ink);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Calibri, Roboto, sans-serif;
+      font-size: 14px;
+      line-height: 1.45;
+    }
+
+    /* ============== HEADER ============== */
+    header {
+      background: var(--navy);
+      color: var(--white);
+      padding: 18px 32px 14px 32px;
+      border-bottom: 4px solid var(--gold);
+      position: sticky;
+      top: 0;
+      z-index: 10;
+      box-shadow: 0 2px 12px rgba(14, 42, 78, 0.18);
+    }
+    header .eyebrow {
+      color: var(--gold);
+      font-weight: 700;
+      font-size: 11px;
+      letter-spacing: 3px;
+      margin-bottom: 4px;
+    }
+    header h1 {
+      font-size: 22px;
+      margin: 0;
+      font-weight: 700;
+      letter-spacing: -0.2px;
+    }
+    header .sub {
+      color: var(--ice);
+      font-size: 13px;
+      margin-top: 4px;
+    }
+    header .meta {
+      color: var(--ice);
+      font-size: 11px;
+      margin-top: 6px;
+    }
+
+    /* ============== TABS ============== */
+    .tabs {
+      display: flex;
+      gap: 4px;
+      background: var(--navy-dk);
+      padding: 6px 26px 0 26px;
+      border-bottom: 1px solid var(--navy-lt);
+      position: sticky;
+      top: 88px;
+      z-index: 9;
+    }
+    .tab {
+      padding: 10px 16px;
+      color: var(--ice);
+      cursor: pointer;
+      font-size: 13px;
+      font-weight: 600;
+      border: none;
+      background: transparent;
+      border-bottom: 3px solid transparent;
+      transition: color .15s ease, border-color .15s ease;
+      letter-spacing: 0.3px;
+    }
+    .tab:hover { color: var(--white); }
+    .tab.active {
+      color: var(--gold);
+      border-bottom-color: var(--gold);
+    }
+    .tab.active[data-tab="visa"]       { color: var(--visa-gold);   border-bottom-color: var(--visa-gold); }
+    .tab.active[data-tab="mastercard"] { color: var(--mc-yellow);   border-bottom-color: var(--mc-orange); }
+    .tab.active[data-tab="fiserv"]     { color: var(--fiserv-orange); border-bottom-color: var(--fiserv-orange); }
+
+    /* ============== CONTAINER ============== */
+    main {
+      padding: 24px 32px 80px 32px;
+      max-width: 1500px;
+      margin: 0 auto;
+    }
+
+    section { display: none; }
+    section.active { display: block; }
+
+    h2 {
+      color: var(--navy);
+      font-size: 18px;
+      margin: 0 0 6px 0;
+      font-weight: 700;
+    }
+    .h2-sub {
+      color: var(--grey);
+      font-size: 13px;
+      margin-bottom: 18px;
+      font-style: italic;
+    }
+
+    h3 {
+      color: var(--navy);
+      font-size: 14px;
+      margin: 18px 0 8px 0;
+      font-weight: 700;
+      letter-spacing: 0.2px;
+    }
+
+    /* ============== STAT CARDS ============== */
+    .stats {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+      gap: 14px;
+      margin-bottom: 22px;
+    }
+    .stat {
+      background: var(--white);
+      border: 1px solid var(--divider);
+      border-left: 4px solid var(--gold);
+      padding: 14px 18px;
+      border-radius: 4px;
+      transition: transform .15s ease, box-shadow .15s ease;
+    }
+    .stat:hover {
+      transform: translateY(-1px);
+      box-shadow: 0 4px 14px rgba(14, 42, 78, 0.08);
+    }
+    .stat .num {
+      font-size: 22px;
+      font-weight: 700;
+      color: var(--navy);
+      letter-spacing: -0.4px;
+    }
+    .stat .lbl {
+      color: var(--grey);
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 1.2px;
+      margin-top: 4px;
+    }
+    .stat .delta {
+      font-size: 11px;
+      margin-top: 6px;
+      font-weight: 600;
+    }
+    .delta.up   { color: var(--green); }
+    .delta.flat { color: var(--amber); }
+    .delta.down { color: var(--red); }
+
+    /* ============== PANELS ============== */
+    .panel {
+      background: var(--white);
+      border: 1px solid var(--divider);
+      border-radius: 4px;
+      padding: 18px 20px;
+      margin-bottom: 18px;
+      box-shadow: 0 1px 3px rgba(14, 42, 78, 0.04);
+    }
+    .panel .title {
+      color: var(--navy);
+      font-weight: 700;
+      margin-bottom: 12px;
+      font-size: 14px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+    .panel .title .hint {
+      color: var(--grey-lt);
+      font-weight: 400;
+      font-size: 11px;
+      font-style: italic;
+    }
+    .chart-host {
+      position: relative;
+      height: 380px;
+      width: 100%;
+    }
+
+    /* two-column layout for some panels */
+    .two-col {
+      display: grid;
+      grid-template-columns: 1.5fr 1fr;
+      gap: 16px;
+    }
+    @media (max-width: 1000px) {
+      .two-col { grid-template-columns: 1fr; }
+    }
+
+    /* ============== TABLES ============== */
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 12.5px;
+    }
+    th {
+      background: var(--navy);
+      color: var(--white);
+      text-align: left;
+      padding: 9px 12px;
+      font-weight: 600;
+      letter-spacing: 0.2px;
+    }
+    td {
+      padding: 9px 12px;
+      border-bottom: 1px solid var(--divider);
+      color: var(--ink);
+    }
+    tr:nth-child(even) td { background: var(--ice-lt); }
+    td.num { text-align: right; font-variant-numeric: tabular-nums; }
+    td.first { color: var(--navy); font-weight: 600; }
+
+    /* ============== TIMELINE ============== */
+    .timeline {
+      position: relative;
+      padding: 8px 0 4px 0;
+    }
+    .tl-row {
+      display: grid;
+      grid-template-columns: 110px 1fr;
+      gap: 16px;
+      padding: 8px 0;
+      border-left: 2px solid var(--ice);
+      margin-left: 8px;
+      padding-left: 16px;
+      position: relative;
+    }
+    .tl-row::before {
+      content: '';
+      position: absolute;
+      left: -7px;
+      top: 14px;
+      width: 12px;
+      height: 12px;
+      border-radius: 50%;
+      background: var(--gold);
+      border: 2px solid var(--white);
+      box-shadow: 0 0 0 1px var(--gold);
+    }
+    .tl-row.major::before { background: var(--navy); box-shadow: 0 0 0 1px var(--navy); }
+    .tl-date {
+      color: var(--navy);
+      font-weight: 700;
+      font-size: 12px;
+      padding-top: 1px;
+      letter-spacing: 0.3px;
+    }
+    .tl-event {
+      color: var(--ink);
+      font-size: 13px;
+      line-height: 1.4;
+    }
+    .tl-event .tag {
+      display: inline-block;
+      font-size: 9px;
+      letter-spacing: 1px;
+      color: var(--gold);
+      font-weight: 700;
+      margin-right: 8px;
+      vertical-align: middle;
+    }
+
+    /* ============== FOOTER ============== */
+    footer {
+      color: var(--grey-lt);
+      font-size: 11px;
+      padding: 18px 32px;
+      border-top: 1px solid var(--divider);
+      text-align: center;
+      background: var(--white);
+    }
+    footer .accent {
+      color: var(--navy);
+      font-weight: 600;
+    }
+
+    .pill {
+      display: inline-block;
+      padding: 2px 9px;
+      border-radius: 12px;
+      font-size: 10.5px;
+      font-weight: 600;
+      letter-spacing: 0.4px;
+      vertical-align: middle;
+    }
+    .pill.green { background: rgba(16, 185, 129, 0.12); color: var(--green); }
+    .pill.amber { background: rgba(245, 158, 11, 0.14); color: var(--amber); }
+    .pill.red   { background: rgba(220, 38, 38, 0.10); color: var(--red); }
+    .pill.navy  { background: var(--ice-lt); color: var(--navy); }
+
+    .helpbox {
+      background: var(--ice-lt);
+      border-left: 4px solid var(--navy);
+      padding: 10px 14px;
+      font-size: 12.5px;
+      color: var(--ink);
+      margin: 10px 0 14px 0;
+      border-radius: 0 4px 4px 0;
+    }
+    .helpbox strong { color: var(--navy); }
+  </style>
+</head>
+<body>
+
+<header>
+  <div class="eyebrow">TREDENCE  /  PAYMENTS COVERAGE</div>
+  <h1>US Payments — Quarterly Performance &amp; FY26–FY27 Forecasts</h1>
+  <div class="sub">Visa, Mastercard and Fiserv — built from SEC 8-K disclosures Q1 FY23 → most-recent quarter</div>
+  <div class="meta" id="meta-line">Loading…</div>
+</header>
+
+<div class="tabs">
+  <button class="tab active" data-tab="overview">Overview</button>
+  <button class="tab" data-tab="visa">Visa</button>
+  <button class="tab" data-tab="mastercard">Mastercard</button>
+  <button class="tab" data-tab="fiserv">Fiserv</button>
+  <button class="tab" data-tab="methodology">Methodology</button>
+</div>
+
+<main>
+
+  <!-- ================== OVERVIEW ================== -->
+  <section id="overview" class="active">
+    <h2>Three accounts in one chart</h2>
+    <div class="h2-sub">Indexed quarterly revenue (Q1 FY23 = 100) — the gap between Mastercard and Fiserv is the story.</div>
+
+    <div class="stats" id="overview-stats"></div>
+
+    <div class="panel">
+      <div class="title">Indexed revenue trajectory <span class="hint">Hover to compare any quarter; the dashed lines after the divider are forecasts.</span></div>
+      <div class="chart-host"><canvas id="chart-overview"></canvas></div>
+    </div>
+
+    <div class="two-col">
+      <div class="panel">
+        <div class="title">Fiscal-year totals — reported and forecast ($B)</div>
+        <table id="fy-table">
+          <thead>
+            <tr><th>Company</th><th>FY23</th><th>FY24</th><th>FY25</th><th>FY26<span class="pill navy" style="margin-left:6px">forecast</span></th><th>FY27<span class="pill navy" style="margin-left:6px">forecast</span></th></tr>
+          </thead>
+          <tbody></tbody>
+        </table>
+        <div class="helpbox" style="margin-top:14px">
+          <strong>How to read:</strong> Visa's fiscal year ends Sep 30; Mastercard and Fiserv are calendar-year. FY26 and FY27 are model ensemble means — see the Methodology tab for what's behind each number.
+        </div>
+      </div>
+      <div class="panel">
+        <div class="title">Y/Y growth — quarter by quarter (%)</div>
+        <div class="chart-host" style="height:340px"><canvas id="chart-yoy"></canvas></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ================== PER-COMPANY TEMPLATES ================== -->
+  <section id="visa">
+    <div class="brand-banner company-header" style="display:flex; align-items:center; gap:20px; padding:24px; margin-bottom:24px; border-radius:6px;">
+      <svg width="120" height="40" viewBox="0 0 200 65" xmlns="http://www.w3.org/2000/svg" style="flex-shrink:0;">
+        <text x="0" y="50" font-family="Arial Black, sans-serif" font-weight="900" font-size="56" font-style="italic" fill="#1A1F71" letter-spacing="-2">VISA</text>
+        <rect x="0" y="55" width="160" height="4" fill="#F7B600"/>
+      </svg>
+      <div>
+        <h2 style="margin:0; font-size:28px;">Visa Inc.</h2>
+        <div style="color:var(--grey); font-size:14px; margin-top:4px;">Largest US network by transaction count · FY ends September 30 · Q2 FY26: $11.20B (+17% YoY)</div>
+      </div>
+    </div>
+    <div class="stats" id="visa-stats"></div>
+    <div class="panel">
+      <div class="title">Quarterly net revenue ($B) — reported and forecast <span class="hint">Toggle methods in the legend.</span></div>
+      <div class="chart-host"><canvas id="chart-visa"></canvas></div>
+    </div>
+    <div class="two-col">
+      <div class="panel">
+        <div class="title">Forecast detail — quarterly</div>
+        <table id="tbl-visa-fc"><thead><tr><th>Quarter</th><th>Linear OLS</th><th>YoY damped</th><th>Holt</th><th>Ensemble</th></tr></thead><tbody></tbody></table>
+      </div>
+      <div class="panel">
+        <div class="title">Event timeline</div>
+        <div id="tl-visa" class="timeline"></div>
+      </div>
+    </div>
+  </section>
+
+  <section id="mastercard">
+    <div class="brand-banner company-header" style="display:flex; align-items:center; gap:20px; padding:24px; margin-bottom:24px; border-radius:6px;">
+      <svg width="80" height="48" viewBox="0 0 140 84" xmlns="http://www.w3.org/2000/svg" style="flex-shrink:0;">
+        <circle cx="48" cy="42" r="38" fill="#EB001B"/>
+        <circle cx="92" cy="42" r="38" fill="#F79E1B" fill-opacity="0.92"/>
+        <path d="M 70 14 A 38 38 0 0 1 70 70 A 38 38 0 0 1 70 14 Z" fill="#FF5F00"/>
+      </svg>
+      <div>
+        <h2 style="margin:0; font-size:28px;">Mastercard Inc.</h2>
+        <div style="color:var(--grey); font-size:14px; margin-top:4px;">Most aggressive services productisation · Calendar-year fiscal · Q4 2025: $8.81B (+18% YoY)</div>
+      </div>
+    </div>
+    <div class="stats" id="mastercard-stats"></div>
+    <div class="panel">
+      <div class="title">Quarterly net revenue ($B) — reported and forecast <span class="hint">Toggle methods in the legend.</span></div>
+      <div class="chart-host"><canvas id="chart-mastercard"></canvas></div>
+    </div>
+    <div class="two-col">
+      <div class="panel">
+        <div class="title">Forecast detail — quarterly</div>
+        <table id="tbl-mastercard-fc"><thead><tr><th>Quarter</th><th>Linear OLS</th><th>YoY damped</th><th>Holt</th><th>Ensemble</th></tr></thead><tbody></tbody></table>
+      </div>
+      <div class="panel">
+        <div class="title">Event timeline</div>
+        <div id="tl-mastercard" class="timeline"></div>
+      </div>
+    </div>
+  </section>
+
+  <section id="fiserv">
+    <div class="brand-banner company-header" style="display:flex; align-items:center; gap:20px; padding:24px; margin-bottom:24px; border-radius:6px;">
+      <svg width="130" height="40" viewBox="0 0 220 60" xmlns="http://www.w3.org/2000/svg" style="flex-shrink:0;">
+        <circle cx="20" cy="30" r="14" fill="#FF6900"/>
+        <text x="48" y="42" font-family="Arial, sans-serif" font-weight="700" font-size="36" fill="#002B5C" letter-spacing="-1">fiserv.</text>
+      </svg>
+      <div>
+        <h2 style="margin:0; font-size:28px;">Fiserv Inc.</h2>
+        <div style="color:var(--grey); font-size:14px; margin-top:4px;">Largest US merchant acquirer · One Fiserv plan in execution · Q4 2025: $5.28B (+0.6% YoY)</div>
+      </div>
+    </div>
+    <div class="stats" id="fiserv-stats"></div>
+    <div class="panel">
+      <div class="title">Quarterly net revenue ($B) — reported and forecast <span class="hint">Visible deceleration starting Q3 2025.</span></div>
+      <div class="chart-host"><canvas id="chart-fiserv"></canvas></div>
+    </div>
+    <div class="two-col">
+      <div class="panel">
+        <div class="title">Forecast detail — quarterly</div>
+        <table id="tbl-fiserv-fc"><thead><tr><th>Quarter</th><th>Linear OLS</th><th>YoY damped</th><th>Holt</th><th>Ensemble</th></tr></thead><tbody></tbody></table>
+      </div>
+      <div class="panel">
+        <div class="title">Event timeline</div>
+        <div id="tl-fiserv" class="timeline"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ================== METHODOLOGY ================== -->
+  <section id="methodology">
+    <h2>Methodology &amp; data lineage</h2>
+    <div class="h2-sub">Three independent forecasting methods, ensembled. Every input is traceable to a primary source.</div>
+
+    <div class="panel">
+      <div class="title">What each method does</div>
+      <table>
+        <thead>
+          <tr><th>Method</th><th>Strength</th><th>Weakness</th><th>What it picks up here</th></tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td class="first">Linear OLS regression</td>
+            <td>Captures the long-run trend; mathematically clean; auditable.</td>
+            <td>Underestimates accelerating businesses; overestimates decelerating ones.</td>
+            <td>Anchor scenario. Visa: $0.26B/quarter slope. Mastercard: $0.24B/quarter. Fiserv: $0.07B/quarter.</td>
+          </tr>
+          <tr>
+            <td class="first">Damped YoY growth</td>
+            <td>Reflects the most recent four quarters of growth; intuitive to non-technical audiences.</td>
+            <td>Sensitive to outlier quarters; damping factor is a judgement call (set to 0.85).</td>
+            <td>Captures Visa's FY26 acceleration and Fiserv's FY25 deceleration most strongly.</td>
+          </tr>
+          <tr>
+            <td class="first">Holt linear (exponential smoothing)</td>
+            <td>Optimises level and trend simultaneously from the data — no manual tuning.</td>
+            <td>Can flatten when alpha/beta optimise to near-zero (which happens for Fiserv).</td>
+            <td>Visa: alpha=0.40, beta=0.40 — responsive to inflections.</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <div class="panel">
+      <div class="title">Why ensemble + envelope</div>
+      <div class="helpbox">
+        We report the <strong>ensemble mean</strong> (simple average of the three methods) and the <strong>envelope</strong> (min and max across methods). A wide envelope = methods disagree = communicate uncertainty. A tight envelope = methods agree = higher confidence. We deliberately avoided a parametric confidence interval (e.g. 95% CI from a single model) because that overstates statistical certainty in a 14-quarter dataset and is misleading to non-technical readers.
+      </div>
+    </div>
+
+    <div class="two-col">
+      <div class="panel">
+        <div class="title">Primary sources used</div>
+        <ul style="margin: 0; padding-left: 18px; color: var(--ink); line-height: 1.7; font-size: 12.5px;">
+          <li>Visa Inc. Form 8-K earnings releases, Q1 FY23 through Q2 FY26 (14 quarters)</li>
+          <li>Mastercard Inc. Form 8-K earnings releases, Q1 2023 through Q1 2026 (13 quarters)</li>
+          <li>Fiserv Inc. Form 8-K earnings releases, Q1 2023 through Q4 2025 (12 quarters)</li>
+          <li>Quarterly Forms 10-Q for segment-level breakdowns and reconciliations</li>
+          <li>Visa Inc. Form 10-K FY2024; Mastercard Inc. Form 10-K FY2024; Fiserv Inc. Form 10-K FY2024</li>
+        </ul>
+      </div>
+      <div class="panel">
+        <div class="title">Known limitations</div>
+        <ul style="margin: 0; padding-left: 18px; color: var(--ink); line-height: 1.7; font-size: 12.5px;">
+          <li>No macro variables (consumer spending, FX, travel volume) in the model — these explain much of the residual variance</li>
+          <li>Fiserv's One Fiserv reset is a regime change; pre-Q3-2025 data may over-weight in the trend</li>
+          <li>Mastercard Q1 2026 includes a one-time Q1 restructuring charge that affects margins but not net revenue line</li>
+          <li>Visa's Q2 FY26 (Mar 2026) is the most recent actual; Mastercard Q1 2026 and Fiserv Q4 2025 are most recent</li>
+          <li>Forecasts assume no major M&amp;A integrations or divestitures beyond what is publicly announced</li>
+        </ul>
+      </div>
+    </div>
+
+    <div class="panel">
+      <div class="title">How to update the model</div>
+      <div class="helpbox">
+        Open <code style="background: white; padding: 1px 6px; border-radius: 3px; border: 1px solid var(--divider); color: var(--navy);">prediction_model.py</code>, add the new quarter to the <code style="background: white; padding: 1px 6px; border-radius: 3px; border: 1px solid var(--divider); color: var(--navy);">DATA</code> dictionary, re-run <code style="background: white; padding: 1px 6px; border-radius: 3px; border: 1px solid var(--divider); color: var(--navy);">python3 prediction_model.py</code>. The dashboard rebuild script will pick up the updated JSON automatically.
+      </div>
+    </div>
+  </section>
+
+</main>
+
+<footer>
+  <span class="accent">Tredence AI Engineering</span> &nbsp;·&nbsp; Payments Coverage Dashboard &nbsp;·&nbsp; Internal use — pursuit-readiness, not a commercial deal sheet
+</footer>
+
+<script>
+// =================== EMBEDDED DATA ===================
+const DATA = __INJECT_DATA__;
+
+// =================== COLOURS ===================
+const C = {
+  navy:    '#0E2A4E',
+  navyLt:  '#1B4F8C',
+  gold:    '#B8893A',
+  ice:     '#CADCFC',
+  iceLt:   '#E8EFFC',
+  green:   '#10B981',
+  amber:   '#F59E0B',
+  red:     '#DC2626',
+  grey:    '#475569',
+  greyLt:  '#94A3B8',
+};
+
+const COMPANY_COLOUR = {
+  'Visa':       '#1A1F71',  // Official Visa navy blue
+  'Mastercard': '#EB001B',  // Official Mastercard red
+  'Fiserv':     '#FF6900',  // Official Fiserv orange
+};
+
+const COMPANY_ACCENT = {
+  'Visa':       '#F7B600',  // Visa gold
+  'Mastercard': '#F79E1B',  // Mastercard yellow
+  'Fiserv':     '#002B5C',  // Fiserv navy
+};
+
+// =================== CHART DEFAULTS ===================
+Chart.defaults.font.family = '-apple-system, "Segoe UI", Calibri, sans-serif';
+Chart.defaults.font.size = 11;
+Chart.defaults.color = C.grey;
+Chart.defaults.borderColor = '#E8EFFC';
+Chart.defaults.plugins.legend.labels.padding = 14;
+Chart.defaults.plugins.legend.labels.usePointStyle = true;
+Chart.defaults.plugins.legend.labels.pointStyle = 'circle';
+Chart.defaults.plugins.tooltip.backgroundColor = '#0E2A4E';
+Chart.defaults.plugins.tooltip.titleColor = '#FFFFFF';
+Chart.defaults.plugins.tooltip.bodyColor = '#CADCFC';
+Chart.defaults.plugins.tooltip.borderColor = '#B8893A';
+Chart.defaults.plugins.tooltip.borderWidth = 1;
+Chart.defaults.plugins.tooltip.padding = 10;
+Chart.defaults.plugins.tooltip.cornerRadius = 4;
+
+// =================== UTILITIES ===================
+function fmtUsdB(v, decimals = 2) {
+  if (v == null || isNaN(v)) return '—';
+  return '$' + Number(v).toFixed(decimals) + 'B';
+}
+function fmtPct(v, decimals = 1) {
+  if (v == null || isNaN(v)) return '—';
+  const sign = v > 0 ? '+' : '';
+  return sign + Number(v).toFixed(decimals) + '%';
+}
+function deltaClass(v) {
+  if (v == null || isNaN(v)) return 'flat';
+  if (v >= 8) return 'up';
+  if (v <= 0) return 'down';
+  if (v < 5) return 'flat';
+  return 'up';
+}
+
+// Build a list of all quarter labels (history + forecast) for a company
+function allLabels(company) {
+  const co = DATA.companies[company];
+  const histLabels = co.history.map(h => h.period);
+  const fcLabels = co.forecast.index.map((d, i) => {
+    const dt = new Date(d);
+    const y = dt.getUTCFullYear();
+    const m = dt.getUTCMonth() + 1;
+    const q = Math.floor((m - 1) / 3) + 1;
+    if (company === 'Visa') {
+      // Visa fiscal calendar — calendar Q ending Dec/Mar/Jun/Sep maps to FY Q1/Q2/Q3/Q4
+      const fyMap = { 12: 1, 3: 2, 6: 3, 9: 4 };
+      const fq = fyMap[m] || q;
+      const fy = (m === 12) ? y + 1 : y;
+      return `Q${fq} FY${String(fy).slice(2)}f`;
+    }
+    return `Q${q} ${y}f`;
+  });
+  return [...histLabels, ...fcLabels];
+}
+
+// =================== POPULATE META ===================
+function populateMeta() {
+  const d = new Date(DATA.generated_at_utc);
+  document.getElementById('meta-line').textContent =
+    `Forecast horizon: ${DATA.horizon_quarters} quarters  ·  Generated ${d.toUTCString().replace(' GMT','')}  ·  Methods: Linear OLS · Damped YoY · Holt linear (ensemble mean & envelope)`;
+}
+
+// =================== OVERVIEW STATS ===================
+function buildOverviewStats() {
+  const host = document.getElementById('overview-stats');
+  const cards = [];
+  for (const company of ['Visa', 'Mastercard', 'Fiserv']) {
+    const co = DATA.companies[company];
+    const fy = co.fiscal_year_totals_usd_b;
+    const fy25 = fy['FY25'] ?? fy['FY25 (partial→annualised)'];
+    const fy26 = fy['FY26'] ?? fy['FY26 (partial→annualised)'];
+    const g = ((fy26 / fy25) - 1) * 100;
+    cards.push(`
+      <div class="stat" style="border-left-color: ${COMPANY_COLOUR[company]}">
+        <div class="num">${fmtUsdB(fy26, 1)}</div>
+        <div class="lbl">${company} — FY26 forecast</div>
+        <div class="delta ${deltaClass(g)}">${fmtPct(g)} vs FY25 (${fmtUsdB(fy25, 1)})</div>
+      </div>
+    `);
+  }
+  host.innerHTML = cards.join('');
+}
+
+// =================== COMPANY STATS (per page) ===================
+function buildCompanyStats(company) {
+  const host = document.getElementById(`${company.toLowerCase()}-stats`);
+  if (!host) return;
+  const co = DATA.companies[company];
+  const fy = co.fiscal_year_totals_usd_b;
+
+  // last reported quarter
+  const last = co.history[co.history.length - 1];
+  const lastYoY = (() => {
+    if (co.history.length >= 5) {
+      const prev = co.history[co.history.length - 5];
+      return ((last.revenue_usd_b / prev.revenue_usd_b) - 1) * 100;
+    }
+    return null;
+  })();
+
+  // next forecast
+  const nextFc = co.forecast.ensemble_mean[0];
+  const lastActual = last.revenue_usd_b;
+  const qoq = ((nextFc / lastActual) - 1) * 100;
+
+  // FY25 → FY26 forecast
+  const fy25 = fy['FY25'] ?? fy['FY25 (partial→annualised)'];
+  const fy26 = fy['FY26'] ?? fy['FY26 (partial→annualised)'];
+  const fy27 = fy['FY27'] ?? fy['FY27 (partial→annualised)'];
+  const g25_26 = ((fy26 / fy25) - 1) * 100;
+  const g26_27 = ((fy27 / fy26) - 1) * 100;
+
+  const cards = [
+    { num: fmtUsdB(lastActual, 2), lbl: `${last.period} — most recent`, delta: lastYoY != null ? fmtPct(lastYoY) + ' YoY' : '', cls: deltaClass(lastYoY) },
+    { num: fmtUsdB(fy25, 1),       lbl: 'FY25 actual',                  delta: '', cls: 'flat' },
+    { num: fmtUsdB(fy26, 1),       lbl: 'FY26 forecast (ensemble)',     delta: fmtPct(g25_26) + ' vs FY25', cls: deltaClass(g25_26) },
+    { num: fmtUsdB(fy27, 1),       lbl: 'FY27 forecast (ensemble)',     delta: fmtPct(g26_27) + ' vs FY26', cls: deltaClass(g26_27) },
+  ];
+  host.innerHTML = cards.map(c => `
+    <div class="stat" style="border-left-color: ${COMPANY_COLOUR[company]}">
+      <div class="num">${c.num}</div>
+      <div class="lbl">${c.lbl}</div>
+      ${c.delta ? `<div class="delta ${c.cls}">${c.delta}</div>` : ''}
+    </div>
+  `).join('');
+}
+
+// =================== OVERVIEW CHART ===================
+function buildOverviewChart() {
+  const ctx = document.getElementById('chart-overview');
+
+  // unified time axis: union of all dates
+  const allDates = new Set();
+  for (const company of ['Visa', 'Mastercard', 'Fiserv']) {
+    const co = DATA.companies[company];
+    co.history.forEach(h => allDates.add(h.date));
+    co.forecast.index.forEach(d => allDates.add(d));
+  }
+  const sortedDates = [...allDates].sort();
+
+  // align each company's data to the unified axis (null where missing)
+  const datasets = [];
+  for (const company of ['Visa', 'Mastercard', 'Fiserv']) {
+    const co = DATA.companies[company];
+    const base = co.history[0].revenue_usd_b;
+
+    // build {date: indexed value} maps
+    const histMap = {};
+    co.history.forEach(h => { histMap[h.date] = (h.revenue_usd_b / base) * 100; });
+    const fcMap = {};
+    co.forecast.index.forEach((d, i) => { fcMap[d] = (co.forecast.ensemble_mean[i] / base) * 100; });
+
+    const histArr = sortedDates.map(d => histMap[d] ?? null);
+    const fcArr   = sortedDates.map(d => fcMap[d]   ?? null);
+
+    datasets.push({
+      label: `${company} (reported)`,
+      data: histArr,
+      borderColor: COMPANY_COLOUR[company],
+      backgroundColor: COMPANY_COLOUR[company],
+      tension: 0.2,
+      pointRadius: 3,
+      pointHoverRadius: 5,
+      borderWidth: 2.5,
+      spanGaps: false,
+    });
+    datasets.push({
+      label: `${company} (forecast)`,
+      data: fcArr,
+      borderColor: COMPANY_COLOUR[company],
+      backgroundColor: COMPANY_COLOUR[company],
+      tension: 0.2,
+      pointRadius: 3,
+      pointHoverRadius: 5,
+      borderWidth: 1.5,
+      borderDash: [5, 4],
+      pointStyle: 'rectRot',
+      spanGaps: false,
+    });
+  }
+
+  new Chart(ctx, {
+    type: 'line',
+    data: { labels: sortedDates.map(d => d.slice(0, 7)), datasets },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      interaction: { mode: 'index', intersect: false },
+      plugins: {
+        legend: { position: 'top', align: 'start' },
+        tooltip: {
+          callbacks: {
+            label: ctx => `${ctx.dataset.label}: ${ctx.parsed.y == null ? '—' : ctx.parsed.y.toFixed(1)} (index)`,
+          },
+        },
+      },
+      scales: {
+        y: { title: { display: true, text: 'Index (Q1 FY23 = 100)', color: C.grey }, grid: { color: C.iceLt } },
+        x: { grid: { display: false } },
+      },
+    },
+  });
+}
+
+// =================== YOY GROWTH CHART ===================
+function buildYoYChart() {
+  const ctx = document.getElementById('chart-yoy');
+  const datasets = [];
+  // get last 8 quarters for each company, computing YoY
+  for (const company of ['Visa', 'Mastercard', 'Fiserv']) {
+    const co = DATA.companies[company];
+    const hist = co.history;
+    const yoy = [];
+    const labels = [];
+    for (let i = 4; i < hist.length; i++) {
+      yoy.push(((hist[i].revenue_usd_b / hist[i - 4].revenue_usd_b) - 1) * 100);
+      labels.push(hist[i].period);
+    }
+    datasets.push({
+      label: company,
+      data: yoy,
+      borderColor: COMPANY_COLOUR[company],
+      backgroundColor: COMPANY_COLOUR[company] + '20',
+      tension: 0.25,
+      pointRadius: 3.5,
+      borderWidth: 2.5,
+      fill: false,
+      _labels: labels, // used in tooltip via shared labels
+    });
+  }
+  // use Mastercard labels (longest)
+  const labels = datasets.find(d => d.label === 'Mastercard')._labels;
+  new Chart(ctx, {
+    type: 'line',
+    data: { labels, datasets },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      interaction: { mode: 'index', intersect: false },
+      plugins: {
+        legend: { position: 'top', align: 'start' },
+        tooltip: {
+          callbacks: { label: ctx => `${ctx.dataset.label}: ${ctx.parsed.y.toFixed(1)}% YoY` },
+        },
+      },
+      scales: {
+        y: { title: { display: true, text: 'Year-over-year growth (%)', color: C.grey }, grid: { color: C.iceLt }, ticks: { callback: v => v + '%' } },
+        x: { grid: { display: false } },
+      },
+    },
+  });
+}
+
+// =================== PER-COMPANY MAIN CHART ===================
+function buildCompanyChart(company) {
+  const canvasId = `chart-${company.toLowerCase()}`;
+  const ctx = document.getElementById(canvasId);
+  if (!ctx) return;
+
+  const co = DATA.companies[company];
+  const histDates = co.history.map(h => h.date);
+  const histVals = co.history.map(h => h.revenue_usd_b);
+  const fcDates = co.forecast.index;
+  const allDates = [...histDates, ...fcDates];
+  const labels = allDates.map(d => d.slice(0, 7));
+
+  // padded arrays so methods line up only in the forecast region
+  const histPad = histVals.concat(fcDates.map(() => null));
+  const padPrefix = histDates.map(() => null);
+  const fcMean = padPrefix.concat(co.forecast.ensemble_mean);
+  const fcLow  = padPrefix.concat(co.forecast.ensemble_low);
+  const fcHigh = padPrefix.concat(co.forecast.ensemble_high);
+  const fcLinear = padPrefix.concat(co.forecast.methods['Linear OLS']);
+  const fcYoY    = padPrefix.concat(co.forecast.methods['YoY growth (damped)']);
+  const fcHolt   = padPrefix.concat(co.forecast.methods['Holt linear']);
+
+  // to make the history line continuous through to the first forecast point,
+  // bridge the last actual into a separate "bridge" point
+  const lastVal = histVals[histVals.length - 1];
+  // We use spanGaps:false so the gap is visible, but visually the forecast
+  // line starts at the last actual via the explicit bridge below.
+
+  const datasets = [
+    // envelope (fill between low and high) — two datasets, the second fills to the first
+    {
+      label: 'Forecast envelope (low)',
+      data: fcLow,
+      borderColor: 'transparent',
+      backgroundColor: 'transparent',
+      pointRadius: 0,
+      tension: 0.2,
+      hidden: false,
+      _envelope: 'low',
+    },
+    {
+      label: 'Forecast envelope',
+      data: fcHigh,
+      borderColor: 'transparent',
+      backgroundColor: C.gold + '22',
+      fill: '-1',
+      pointRadius: 0,
+      tension: 0.2,
+      _envelope: 'high',
+    },
+    // history line
+    {
+      label: 'Reported (SEC 8-K)',
+      data: histPad,
+      borderColor: COMPANY_COLOUR[company],
+      backgroundColor: COMPANY_COLOUR[company],
+      tension: 0.25,
+      borderWidth: 2.5,
+      pointRadius: 3.5,
+      pointHoverRadius: 5,
+    },
+    // ensemble mean
+    {
+      label: 'Ensemble mean',
+      data: fcMean,
+      borderColor: C.gold,
+      backgroundColor: C.gold,
+      tension: 0.25,
+      borderWidth: 2.5,
+      borderDash: [6, 4],
+      pointRadius: 3.5,
+      pointStyle: 'rect',
+    },
+    // individual methods (thinner, hidden by default in legend if you click them off)
+    {
+      label: 'Linear OLS',
+      data: fcLinear,
+      borderColor: C.green,
+      backgroundColor: C.green,
+      borderDash: [2, 3],
+      borderWidth: 1.25,
+      pointRadius: 2,
+      hidden: false,
+    },
+    {
+      label: 'YoY damped',
+      data: fcYoY,
+      borderColor: C.amber,
+      backgroundColor: C.amber,
+      borderDash: [2, 3],
+      borderWidth: 1.25,
+      pointRadius: 2,
+      hidden: false,
+    },
+    {
+      label: 'Holt linear',
+      data: fcHolt,
+      borderColor: C.red,
+      backgroundColor: C.red,
+      borderDash: [2, 3],
+      borderWidth: 1.25,
+      pointRadius: 2,
+      hidden: false,
+    },
+  ];
+
+  new Chart(ctx, {
+    type: 'line',
+    data: { labels, datasets },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      interaction: { mode: 'index', intersect: false },
+      plugins: {
+        legend: {
+          position: 'top', align: 'start',
+          labels: {
+            filter: (item) => !item.text.startsWith('Forecast envelope (low)'),
+          },
+        },
+        tooltip: {
+          callbacks: {
+            label: ctx => {
+              if (ctx.parsed.y == null) return null;
+              if (ctx.dataset.label === 'Forecast envelope (low)') return null;
+              return `${ctx.dataset.label}: ${fmtUsdB(ctx.parsed.y, 2)}`;
+            },
+          },
+        },
+      },
+      scales: {
+        y: { title: { display: true, text: 'Net revenue, $B', color: C.grey }, grid: { color: C.iceLt }, ticks: { callback: v => '$' + v + 'B' } },
+        x: { grid: { display: false } },
+      },
+    },
+  });
+}
+
+// =================== PER-COMPANY FORECAST TABLE ===================
+function buildForecastTable(company) {
+  const tbl = document.querySelector(`#tbl-${company.toLowerCase()}-fc tbody`);
+  if (!tbl) return;
+  const co = DATA.companies[company];
+  const fcIdx = co.forecast.index;
+  const lin = co.forecast.methods['Linear OLS'];
+  const yoy = co.forecast.methods['YoY growth (damped)'];
+  const holt = co.forecast.methods['Holt linear'];
+  const ens = co.forecast.ensemble_mean;
+
+  tbl.innerHTML = fcIdx.map((d, i) => {
+    const dt = new Date(d);
+    const y = dt.getUTCFullYear();
+    const m = dt.getUTCMonth() + 1;
+    const q = Math.floor((m - 1) / 3) + 1;
+    let label;
+    if (company === 'Visa') {
+      const fyMap = { 12: 1, 3: 2, 6: 3, 9: 4 };
+      const fq = fyMap[m] || q;
+      const fy = (m === 12) ? y + 1 : y;
+      label = `Q${fq} FY${String(fy).slice(2)}`;
+    } else {
+      label = `Q${q} ${y}`;
+    }
+    return `
+      <tr>
+        <td class="first">${label}</td>
+        <td class="num">${fmtUsdB(lin[i])}</td>
+        <td class="num">${fmtUsdB(yoy[i])}</td>
+        <td class="num">${fmtUsdB(holt[i])}</td>
+        <td class="num"><strong>${fmtUsdB(ens[i])}</strong></td>
+      </tr>
+    `;
+  }).join('');
+}
+
+// =================== PER-COMPANY EVENT TIMELINE ===================
+function buildTimeline(company) {
+  const host = document.getElementById(`tl-${company.toLowerCase()}`);
+  if (!host) return;
+  const events = DATA.events[company] || [];
+  const items = events.map(([date, label], i) => {
+    const major = (i === events.length - 1) ? 'major' : '';
+    const tag = label.toLowerCase().includes('acquisition') || label.toLowerCase().includes('closes') ? 'M&A' :
+                label.toLowerCase().includes('launched') || label.toLowerCase().includes('protocol') ? 'PRODUCT' :
+                label.toLowerCase().includes('ceo') || label.toLowerCase().includes('ssa') ? 'LEADERSHIP' :
+                label.toLowerCase().includes('reset') || label.toLowerCase().includes('plan') ? 'STRATEGY' :
+                label.toLowerCase().includes('rejected') || label.toLowerCase().includes('settlement') ? 'LEGAL' :
+                'EVENT';
+    return `
+      <div class="tl-row ${major}">
+        <div class="tl-date">${formatDate(date)}</div>
+        <div class="tl-event"><span class="tag">${tag}</span>${label}</div>
+      </div>
+    `;
+  }).join('');
+  host.innerHTML = items;
+}
+function formatDate(s) {
+  const d = new Date(s);
+  return d.toLocaleDateString('en-US', { year: 'numeric', month: 'short', timeZone: 'UTC' });
+}
+
+// =================== OVERVIEW FY TABLE ===================
+function buildFYTable() {
+  const tbody = document.querySelector('#fy-table tbody');
+  const rows = [];
+  for (const company of ['Visa', 'Mastercard', 'Fiserv']) {
+    const co = DATA.companies[company];
+    const fy = co.fiscal_year_totals_usd_b;
+    const get = (key) => fy[key] ?? fy[`${key} (partial→annualised)`];
+    rows.push(`
+      <tr>
+        <td class="first">${company}</td>
+        <td class="num">${fmtUsdB(get('FY23'), 1)}</td>
+        <td class="num">${fmtUsdB(get('FY24'), 1)}</td>
+        <td class="num">${fmtUsdB(get('FY25'), 1)}</td>
+        <td class="num"><strong>${fmtUsdB(get('FY26'), 1)}</strong></td>
+        <td class="num"><strong>${fmtUsdB(get('FY27'), 1)}</strong></td>
+      </tr>
+    `);
+  }
+  tbody.innerHTML = rows.join('');
+}
+
+// =================== TAB SWITCHING ===================
+function setupTabs() {
+  const tabs = document.querySelectorAll('.tab');
+  tabs.forEach(tab => {
+    tab.addEventListener('click', (e) => {
+      e.preventDefault();
+      const target = tab.getAttribute('data-tab');
+      if (!target) return;
+      // deactivate all
+      document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+      document.querySelectorAll('main section').forEach(s => s.classList.remove('active'));
+      // activate target
+      tab.classList.add('active');
+      const section = document.getElementById(target);
+      if (section) section.classList.add('active');
+      // scroll to top
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    });
+  });
+}
+
+// =================== INIT ===================
+function init() {
+  try {
+    if (typeof Chart === 'undefined') {
+      throw new Error('Chart.js failed to load — please open the dashboard file directly (do not view inside a sandboxed iframe). If you see this on file:// open, try a different browser.');
+    }
+    setupTabs();
+    populateMeta();
+    buildOverviewStats();
+    buildFYTable();
+    buildOverviewChart();
+    buildYoYChart();
+
+    for (const company of ['Visa', 'Mastercard', 'Fiserv']) {
+      buildCompanyStats(company);
+      buildCompanyChart(company);
+      buildForecastTable(company);
+      buildTimeline(company);
+    }
+    console.log('[Tredence Dashboard] initialised successfully.');
+  } catch (err) {
+    console.error('[Tredence Dashboard] init failed:', err);
+    const main = document.querySelector('main');
+    if (main) {
+      const errBox = document.createElement('div');
+      errBox.style.cssText = 'background:#FEF2F2;border:2px solid #DC2626;color:#7F1D1D;padding:20px;border-radius:6px;margin:20px 0;font-family:monospace;';
+      errBox.innerHTML = '<strong>Dashboard initialisation error.</strong><br>' + (err && err.message ? err.message : String(err)) + '<br><br>Open browser DevTools (F12) → Console tab for details.';
+      main.insertBefore(errBox, main.firstChild);
+    }
+  }
+}
+
+// run when DOM is ready (script is at bottom of body so this is generally immediate)
+if (document.readyState === 'loading') {
+  document.addEventListener('DOMContentLoaded', init);
+} else {
+  init();
+}
+</script>
+
+</body>
+</html>

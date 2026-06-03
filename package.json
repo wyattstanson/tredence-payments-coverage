@@ -1,0 +1,22 @@
+{
+  "name": "tredence-payments-coverage",
+  "version": "2.0.0",
+  "description": "Tredence AI Engineering — US Payments Coverage Package (Visa, Mastercard, Fiserv)",
+  "private": true,
+  "scripts": {
+    "build": "python3 prediction_model_v2.py && python3 account_scorer.py && node build_briefing_memo.js && node build_us_payments_research_v2.js && node build_dockets_v2.js && node build_payments_deck.js",
+    "build:forecast": "python3 prediction_model_v2.py",
+    "build:scoring": "python3 account_scorer.py",
+    "build:memo": "node build_briefing_memo.js",
+    "build:research": "node build_us_payments_research_v2.js",
+    "build:dockets": "node build_dockets_v2.js",
+    "build:deck": "node build_payments_deck.js",
+    "install:all": "pip install -r requirements.txt && npm install",
+    "clean": "rm -rf outputs/*.docx outputs/*.pptx outputs/*.xlsx predictions_v2/*.png"
+  },
+  "dependencies": {
+    "docx": "^9.6.1",
+    "pptxgenjs": "^4.0.0",
+    "chart.js": "^4.4.6"
+  }
+}

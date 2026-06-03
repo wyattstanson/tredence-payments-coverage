@@ -1,0 +1,29 @@
+{
+  "editor.formatOnSave": true,
+  "editor.tabSize": 2,
+  "python.defaultInterpreterPath": "/usr/bin/python3",
+  "python.linting.enabled": true,
+  "files.exclude": {
+    "**/__pycache__": true,
+    "**/predictions_v2": false,
+    "**/_archive": true,
+    "**/*.pdf": true,
+    "**/dash_*.png": true,
+    "**/mc2_*.jpg": true,
+    "**/research2_*.jpg": true
+  },
+  "search.exclude": {
+    "**/_archive": true,
+    "**/outputs": true,
+    "**/node_modules": true,
+    "**/predictions_v2": true
+  },
+  "[python]": {
+    "editor.tabSize": 4,
+    "editor.formatOnSave": true
+  },
+  "[javascript]": {
+    "editor.tabSize": 2
+  },
+  "javascript.suggest.autoImports": true
+}

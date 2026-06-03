@@ -1,0 +1,62 @@
+{
+  "version": "2.0.0",
+  "tasks": [
+    {
+      "label": "Rebuild all deliverables",
+      "type": "shell",
+      "command": "python3 prediction_model_v2.py && python3 account_scorer.py && node build_briefing_memo.js && node build_us_payments_research_v2.js && node build_dockets_v2.js && node build_payments_deck.js && echo '✅ All deliverables rebuilt in outputs/'",
+      "group": { "kind": "build", "isDefault": true },
+      "presentation": { "reveal": "always", "panel": "shared" },
+      "problemMatcher": []
+    },
+    {
+      "label": "Forecast only (Python)",
+      "type": "shell",
+      "command": "python3 prediction_model_v2.py",
+      "presentation": { "reveal": "always", "panel": "shared" },
+      "problemMatcher": []
+    },
+    {
+      "label": "Account scoring only",
+      "type": "shell",
+      "command": "python3 account_scorer.py",
+      "presentation": { "reveal": "always", "panel": "shared" },
+      "problemMatcher": []
+    },
+    {
+      "label": "Briefing memo only",
+      "type": "shell",
+      "command": "node build_briefing_memo.js",
+      "presentation": { "reveal": "always", "panel": "shared" },
+      "problemMatcher": []
+    },
+    {
+      "label": "Deep research only",
+      "type": "shell",
+      "command": "node build_us_payments_research_v2.js",
+      "presentation": { "reveal": "always", "panel": "shared" },
+      "problemMatcher": []
+    },
+    {
+      "label": "Dockets only",
+      "type": "shell",
+      "command": "node build_dockets_v2.js",
+      "presentation": { "reveal": "always", "panel": "shared" },
+      "problemMatcher": []
+    },
+    {
+      "label": "Deck only",
+      "type": "shell",
+      "command": "node build_payments_deck.js",
+      "presentation": { "reveal": "always", "panel": "shared" },
+      "problemMatcher": []
+    },
+    {
+      "label": "Install all dependencies",
+      "type": "shell",
+      "command": "pip install -r requirements.txt && npm install",
+      "presentation": { "reveal": "always", "panel": "shared" },
+      "problemMatcher": []
+    }
+  ]
+}
